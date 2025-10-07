@@ -1,0 +1,21 @@
+# Core Django dependencies
+Django==5.2.3
+djangorestframework
+django-ninja
+
+# JWT Authentication
+djangorestframework-simplejwt
+
+# PostgreSQL and RAG dependencies
+psycopg2-binary  # PostgreSQL adapter
+numpy  # For vector operations
+requests  # For API calls to embedding service
+python-dotenv  # For environment variables
+
+# Optional: For production deployment
+# gunicorn
+# whitenoise
+
+# Development dependencies (optional)
+# black  # Code formatting
+# pytest-django  # Testing

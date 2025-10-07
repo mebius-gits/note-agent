@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Notes — Animated Tabs</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    /* Reset + Global */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    /* Hide all scrollbars */
+    * {
+      scrollbar-width: none; /* Firefox */
+      -ms-overflow-style: none; /* Internet Explorer 10+ */
+    }
+    *::-webkit-scrollbar {
+      display: none; /* WebKit browsers */
+    }
+    
+    body {
+      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      color: #333;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    /* Top navigation */
+    .navbar {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px);
+      color: #333;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    }
+    .navbar h1 { 
+      font-size: 24px; 
+      font-weight: 700; 
+      color: #495057;
+    }
+    .navbar button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: 1px solid #6c757d;
+      cursor: pointer;
+      background: #6c757d;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+    .navbar button:hover { 
+      background: #5a6268;
+      border-color: #5a6268;
+      transform: translateY(-1px);
+    }
+
+    /* Page wrapper */
+    .page {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1fr 450px;
+      grid-gap: 20px;
+      align-items: start;
+      transition: all 0.3s ease;
+      height: calc(100vh - 120px);
+      margin-top: 20px;
+    }
+    
+    .page.chat-hidden {
+      grid-template-columns: 1fr 0px;
+      max-width: 1200px;
+    }
+    
+    .main-content {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    
+    .chat-sidebar {
+      height: 100%;
+      transition: all 0.3s ease;
+      opacity: 1;
+      transform: translateX(0);
+      overflow: hidden;
+    }
+    
+    .chat-sidebar.hidden {
+      opacity: 0;
+      transform: translateX(100%);
+      pointer-events: none;
+    }
+    
+    .chat-toggle-btn {
+      position: fixed;
+      right: 30px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: #6c757d;
+      color: white;
+      border: 1px solid #6c757d;
+      border-radius: 50%;
+      width: 60px;
+      height: 60px;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+      transition: all 0.3s ease;
+      z-index: 1000;
+    }
+    
+    .chat-toggle-btn:hover {
+      transform: translateY(-50%) scale(1.1);
+      background: #5a6268;
+      border-color: #5a6268;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    }
+    
+    .chat-toggle-btn.hidden {
+      right: -30px;
+    }
+    
+    @media (max-width: 1024px) {
+      .page, .page.chat-hidden {
+        grid-template-columns: 1fr 0px;
+        height: calc(100vh - 100px);
+      }
+      
+      .chat-sidebar {
+        height: 30vh;
+      }
+      
+      .chat-toggle-btn {
+        display: none;
+      }
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px);
+      border-radius: 12px;
+      box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      padding: 30px;
+      transition: all 0.3s ease;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 25px rgba(0, 0, 0, 0.15);
+    }
+
+    h2 { 
+      margin: 0 0 20px 0;
+      color: #495057; 
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .muted { 
+      color: #6c757d; 
+      font-size: 14px; 
+      line-height: 1.5;
+      margin: 0 0 20px 0;
+    }
+
+    .notes-section {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .notes-section:first-child {
+      flex: 0 0 auto;
+      margin-bottom: 0;
+    }
+
+    .notes-section:last-child {
+      flex: 1;
+      margin-top: 0;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    /* Add form */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
+      align-items: end;
+      margin-top: 0;
+    }
+    .form-inner { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 15px;
+    }
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 8px;
+      border: 2px solid #dee2e6;
+      font-size: 16px;
+      background: #fff;
+      transition: all 0.3s ease;
+      font-family: inherit;
+      margin: 0;
+    }
+    input[type="text"]:focus, textarea:focus {
+      outline: none;
+      border-color: #6c757d;
+      box-shadow: 0 0 0 3px rgba(108, 117, 125, 0.1);
+    }
+    
+    textarea { 
+      min-height: 80px;
+      max-height: 120px;
+      resize: vertical; 
+      font-family: inherit;
+    }
+
+    .btn {
+      padding: 15px 25px;
+      border-radius: 8px;
+      border: 1px solid #6c757d;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+      text-transform: none;
+    }
+    .btn-primary { 
+      background: #495057;
+      color: white;
+      border-color: #495057;
+    }
+    .btn-primary:hover { 
+      background: #343a40;
+      border-color: #343a40;
+      transform: translateY(-1px);
+    }
+    .btn-refresh { 
+      background: #6c757d;
+      color: white;
+      border-color: #6c757d;
+    }
+    .btn-refresh:hover { 
+      background: #5a6268;
+      border-color: #5a6268;
+      transform: translateY(-1px);
+    }
+
+    .msg {
+      padding: 15px 20px;
+      border-radius: 12px;
+      margin-top: 15px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .msg-success { 
+      background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+      color: #155724; 
+      border: 1px solid #c3e6cb; 
+    }
+    .msg-error { 
+      background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+      color: #721c24; 
+      border: 1px solid #f5c6cb; 
+    }
+
+    /* Tabs style */
+    #tabs {
+      display: flex;
+      flex-wrap: wrap;
+      margin: 20px 0 15px 0;
+      gap: 8px;
+      border-bottom: none;
+    }
+    #tabs button {
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(10px);
+      border: 2px solid #dee2e6;
+      border-radius: 8px;
+      padding: 8px 16px;
+      cursor: pointer;
+      font-weight: 500;
+      color: #6c757d;
+      transition: all 0.3s ease;
+      font-size: 14px;
+    }
+    #tabs button.active {
+      background: #495057;
+      color: #fff;
+      border-color: #495057;
+      transform: translateY(-1px);
+    }
+    #tabs button:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.9);
+      border-color: #6c757d;
+      transform: translateY(-1px);
+    }
+    
+    /* Tab with delete button */
+    .tab-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .tab-delete-btn {
+      background: rgba(255, 0, 0, 0.1);
+      color: #dc3545;
+      border: 1px solid rgba(220, 53, 69, 0.3);
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      margin-left: 4px;
+    }
+    
+    .tab-delete-btn:hover {
+      background: #dc3545;
+      color: white;
+      border-color: #dc3545;
+    }
+    
+    .active .tab-delete-btn {
+      background: rgba(255, 255, 255, 0.2);
+      color: rgba(255, 255, 255, 0.8);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+    
+    .active .tab-delete-btn:hover {
+      background: #dc3545;
+      color: white;
+      border-color: #dc3545;
+    }
+
+    /* Note content area */
+    #noteContent {
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(20px);
+      border: 2px solid rgba(0, 0, 0, 0.1);
+      border-radius: 8px;
+      padding: 25px;
+      min-height: 150px;
+      max-height: 250px;
+      flex: 1;
+      display: none;
+      transition: all 0.3s ease;
+      opacity: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #noteContent.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .note-title { 
+      font-weight: 600; 
+      margin-bottom: 15px; 
+      color: #333; 
+      font-size: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .note-content { 
+      color: #555; 
+      white-space: pre-wrap; 
+      margin-bottom: 20px; 
+      line-height: 1.7;
+      font-size: 16px;
+      height: auto;
+      flex: 1;
+    }
+    .note-footer { 
+      font-size: 14px; 
+      color: #888; 
+      display: flex; 
+      justify-content: space-between;
+      padding-top: 15px;
+      border-top: 1px solid rgba(0,0,0,0.1);
+    }
+    .center { text-align: center; color: #666; }
+
+    /* RAG AI Chat Box Styles */
+    .chat-container {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(20px);
+      box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+    }
+    
+    .chat-header {
+      background: #495057;
+      color: white;
+      padding: 24px;
+      font-weight: 600;
+      border-radius: 12px 12px 0 0;
+    }
+    
+    .chat-header-content {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    
+    .chat-header::before {
+      {% comment %} content: "🤖"; {% endcomment %}
+      font-size: 24px;
+      margin-right: 8px;
+    }
+    
+    .chat-messages {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      background: rgba(248, 250, 252, 0.8);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .message {
+      margin-top: 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      animation: messageSlideIn 0.3s ease-out;
+    }
+    
+    @keyframes messageSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .message.user {
+      flex-direction: row-reverse;
+    }
+    
+    .message-bubble {
+      max-width: 75%;
+      padding: 15px 20px;
+      border-radius: 20px;
+      font-size: 15px;
+      line-height: 1.5;
+      word-wrap: break-word;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+    
+    .message.user .message-bubble {
+      background: #6c757d;
+      color: white;
+      border-bottom-right-radius: 8px;
+    }
+    
+    .message.ai .message-bubble {
+      background: white;
+      color: #333;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-bottom-left-radius: 8px;
+    }
+    
+    .message-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    
+    .message.user .message-avatar {
+      background: #6c757d;
+      color: white;
+    }
+    
+    .message.ai .message-avatar {
+      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+      color: #666;
+    }
+    
+    .chat-input-container {
+      padding: 20px 24px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px);
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+      border-top: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    
+    .chat-input {
+      flex: 1;
+      border: 2px solid #dee2e6;
+      border-radius: 25px;
+      padding: 12px 20px;
+      font-size: 16px;
+      resize: none;
+      min-height: 50px;
+      background: #fff;
+      font-family: inherit;
+      transition: all 0.3s ease;
+    }
+    
+    .chat-input:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+      background: white;
+    }
+    
+    .chat-send-btn {
+      background: #6c757d;
+      color: white;
+      border: 1px solid #6c757d;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      flex-shrink: 0;
+    }
+    
+    .chat-send-btn:hover:not(:disabled) {
+      background: #5a6268;
+      border-color: #5a6268;
+      transform: translateY(-1px);
+    }
+    
+    .chat-send-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+    
+    .chat-send-btn::before {
+      content: "📤";
+      font-size: 20px;
+    }
+    
+    .typing-indicator {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 15px 24px;
+      background: rgba(248, 250, 252, 0.8);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid rgba(255, 255, 255, 0.3);
+      font-size: 14px;
+      color: #666;
+    }
+    
+    .typing-indicator.show {
+      display: flex;
+    }
+    
+    .typing-dots {
+      display: flex;
+      gap: 4px;
+    }
+    
+    .typing-dots span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #6c757d;
+      animation: typingAnimation 1.4s infinite ease-in-out;
+    }
+    
+    .typing-dots span:nth-child(1) { animation-delay: 0s; }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    
+    @keyframes typingAnimation {
+      0%, 80%, 100% {
+        transform: scale(0.8);
+        opacity: 0.5;
+      }
+      40% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+    
+    /* 頁面載入動畫 */
+    .panel {
+      animation: panelSlideIn 0.5s ease-out both;
+    }
+    
+    @keyframes panelSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .main-content .panel:nth-child(1) { animation-delay: 0.1s; }
+    .main-content .panel:nth-child(2) { animation-delay: 0.2s; }
+    .chat-sidebar .panel { 
+      animation-delay: 0.3s; 
+      animation: typing 1.4s infinite;
+    }
+    
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    
+    @keyframes typing {
+      0%, 60%, 100% { opacity: 0.3; }
+      30% { opacity: 1; }
+    }
+
+  </style>
+</head>
+<body>
+  <!-- Navigation bar -->
+  <div class="navbar">
+    <h1>My Notes</h1>
+    <button id="btnLogout">Logout</button>
+  </div>
+
+  <!-- Chat toggle button -->
+  <button id="chatToggle" class="chat-toggle-btn" title="Toggle AI Assistant">🤖</button>
+
+  <div class="page" id="pageContainer">
+    <!-- 主內容區域 -->
+    <div class="main-content">
+      <!-- Notes Management -->
+      <div class="panel">
+        <!-- Add Note Section -->
+        <div class="notes-section">
+          <h2>Add New Note</h2>
+          <p class="muted">Write something and keep it safe.</p>
+          <form id="noteForm">
+            <div class="form-row">
+              <div class="form-inner">
+                <input id="title" type="text" placeholder="Title" required />
+                <textarea id="content" placeholder="Write your note here..." required></textarea>
+                <div id="msg" style="display:none;" class="msg"></div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <button id="btnAdd" class="btn btn-primary" type="submit">Add Note</button>
+                <button id="btnRefresh" type="button" class="btn btn-refresh">Refresh</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Divider -->
+        <hr style="border: none; height: 1px; background: #dee2e6; margin: 20px 0;">
+
+        <!-- All Notes Section -->
+        <div class="notes-section">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2 style="margin:0;">All Notes</h2>
+            <div class="muted" id="count">0</div>
+          </div>
+          <div id="tabs"></div>
+          <div id="noteContent"></div>
+          <div id="empty" class="center muted" style="margin-top:12px;">No notes yet. Add your first note above.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI聊天側邊欄 -->
+    <div class="chat-sidebar">
+      <div class="chat-container">
+        <div class="chat-header">
+          <div class="chat-header-content">
+            <h2 style="margin: 0; color: white; background: none; -webkit-text-fill-color: white;">AI Assistant</h2>
+            <p style="margin: 0; color: rgba(255,255,255,0.8); font-size: 14px;">Ask questions about your notes or get help with anything.</p>
+          </div>
+        </div>
+          
+          <div class="chat-messages" id="chatMessages">
+            <div class="message ai">
+              <div class="message-avatar">AI</div>
+              <div class="message-bubble">
+                Hello! I'm your AI assistant. I can help you with questions about your notes, provide insights, or assist with any other tasks. How can I help you today?
+              </div>
+            </div>
+          </div>
+          
+          <div class="typing-indicator" id="typingIndicator">
+            <div class="message-avatar">AI</div>
+            <span>AI is typing</span>
+            <div class="typing-dots">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+          </div>
+          
+          <div class="chat-input-container">
+            <textarea 
+              id="chatInput" 
+              class="chat-input" 
+              placeholder="Type your message here..." 
+              rows="1"
+            ></textarea>
+            <button id="chatSendBtn" class="chat-send-btn"></button>
+          </div>
+        </div>
+    </div>
+  </div>
+
+<script>
+const NOTES_API = "/api/note/";
+const getToken = () => localStorage.getItem("token") || null;
+
+function showMsg(text, type="success") {
+  const el = document.getElementById("msg");
+  el.style.display = "block";
+  el.textContent = text;
+  el.className = "msg " + (type === "success" ? "msg-success" : "msg-error");
+  setTimeout(() => { el.style.display = "none"; }, 3000);
+}
+
+function formatDate(iso) {
+  try { return new Date(iso).toLocaleString(); }
+  catch(e) { return iso; }
+}
+
+function logout() {
+  localStorage.removeItem("token");
+  localStorage.removeItem("refresh");
+  document.cookie = "access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  document.cookie = "refresh_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  window.location.href = "/login";
+}
+document.getElementById("btnLogout").addEventListener("click", logout)
+// Chat toggle functionality
+let isChatVisible = true;
+
+function toggleChatSidebar() {
+  const pageContainer = document.getElementById("pageContainer");
+  const chatSidebar = document.querySelector(".chat-sidebar");
+  const toggleBtn = document.getElementById("chatToggle");
+  
+  isChatVisible = !isChatVisible;
+  
+  if (isChatVisible) {
+    chatSidebar.classList.remove("hidden");
+    pageContainer.classList.remove("chat-hidden");
+    toggleBtn.textContent = "🤖";
+    toggleBtn.title = "Hide AI Assistant";
+    localStorage.setItem("chatSidebarVisible", "true");
+  } else {
+    chatSidebar.classList.add("hidden");
+    pageContainer.classList.add("chat-hidden");
+    toggleBtn.textContent = "💬";
+    toggleBtn.title = "Show AI Assistant";
+    localStorage.setItem("chatSidebarVisible", "false");
+  }
+}
+
+// Initialize chat visibility from localStorage
+function initializeChatVisibility() {
+  const saved = localStorage.getItem("chatSidebarVisible");
+  if (saved === "false") {
+    isChatVisible = true; // Will be toggled to false
+    toggleChatSidebar();
+  }
+}
+
+document.getElementById("chatToggle").addEventListener("click", toggleChatSidebar);
+window.addEventListener("DOMContentLoaded", initializeChatVisibility);
+
+function renderTabs(notes) {
+  const tabs = document.getElementById("tabs");
+  const contentArea = document.getElementById("noteContent");
+  tabs.innerHTML = "";
+
+  notes.forEach((note, idx) => {
+    const tab = document.createElement("button");
+    tab.classList.add("tab-button");
+    
+    // Create tab content with delete button
+    const tabContent = document.createElement("div");
+    tabContent.className = "tab-item";
+    
+    const tabText = document.createElement("span");
+    tabText.textContent = note.title || "Untitled";
+    
+    const deleteBtn = document.createElement("button");
+    deleteBtn.className = "tab-delete-btn";
+    deleteBtn.innerHTML = "×";
+    deleteBtn.title = "Delete note";
+    
+    // Delete button click handler
+    deleteBtn.addEventListener("click", async (e) => {
+      e.stopPropagation(); // Prevent tab selection
+      
+      if (confirm(`Are you sure you want to delete "${note.title || "Untitled"}"?`)) {
+        const deleted = await deleteNote(note.id);
+        if (deleted) {
+          loadNotes(); // Reload notes after deletion
+        }
+      }
+    });
+    
+    tabContent.appendChild(tabText);
+    tabContent.appendChild(deleteBtn);
+    tab.appendChild(tabContent);
+
+    // Tab click handler
+    tab.addEventListener("click", () => {
+      document.querySelectorAll("#tabs button").forEach(b => b.classList.remove("active"));
+      tab.classList.add("active");
+
+      // 動畫效果
+      contentArea.classList.remove("show");
+      setTimeout(() => {
+        contentArea.innerHTML = `
+          <div class="note-title">${note.title || "Untitled"}</div>
+          <div class="note-content">${note.content || ""}</div>
+          <div class="note-footer">
+            <span>${note.author || ""}</span>
+            <span>${note.created_at ? formatDate(note.created_at) : ""}</span>
+          </div>
+        `;
+        setTimeout(()=>contentArea.classList.add("show"), 50);
+      }, 200);
+    });
+
+    tabs.appendChild(tab);
+
+    // Auto click first tab
+    if(idx === 0) tab.click();
+  });
+}
+
+async function loadNotes() {
+  const empty = document.getElementById("empty");
+  const countEl = document.getElementById("count");
+  const contentArea = document.getElementById("noteContent");
+  empty.style.display = "none";
+
+  try {
+    const headers = { "Content-Type": "application/json" };
+    const token = getToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(NOTES_API, { method: "GET", headers });
+
+    if (!res.ok) {
+      const err = await res.json().catch(()=>({message: res.statusText}));
+      showMsg("Failed to load notes: " + (err.message || res.statusText), "error");
+      return;
+    }
+
+    const body = await res.json();
+    const notes = body.data || [];
+    if (!Array.isArray(notes) || notes.length === 0) {
+      countEl.textContent = "0";
+      contentArea.style.display = "none";
+      empty.style.display = "block";
+      document.getElementById("tabs").innerHTML = "";
+      return;
+    }
+
+    renderTabs(notes);
+    countEl.textContent = notes.length;
+    empty.style.display = "none";
+  } catch (e) {
+    showMsg("Network error while loading notes", "error");
+    console.error(e);
+  }
+}
+
+async function addNote(data) {
+  try {
+    const headers = { "Content-Type": "application/json" };
+    const token = getToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(NOTES_API, {
+      method: "POST", headers, body: JSON.stringify(data)
+    });
+    const body = await res.json().catch(()=>null);
+    if (!res.ok) {
+      const msg = body?.message || body?.detail || res.statusText;
+      showMsg("Create failed: " + (msg || res.status), "error");
+      return null;
+    }
+    showMsg("Note added", "success");
+    return body;
+  } catch (e) {
+    showMsg("Network error while creating note", "error");
+    console.error(e);
+    return null;
+  }
+}
+
+async function deleteNote(noteId) {
+  try {
+    const headers = { "Content-Type": "application/json" };
+    const token = getToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(`${NOTES_API}${noteId}`, {
+      method: "DELETE", headers
+    });
+    const body = await res.json().catch(()=>null);
+    if (!res.ok) {
+      const msg = body?.message || body?.detail || res.statusText;
+      showMsg("Delete failed: " + (msg || res.status), "error");
+      return false;
+    }
+    showMsg("Note deleted", "success");
+    return true;
+  } catch (e) {
+    showMsg("Network error while deleting note", "error");
+    console.error(e);
+    return false;
+  }
+}
+
+document.getElementById("noteForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const title = document.getElementById("title").value.trim();
+  const content = document.getElementById("content").value.trim();
+  if (!title && !content) {
+    showMsg("Please enter title or content", "error");
+    return;
+  }
+  const btn = document.getElementById("btnAdd");
+  btn.disabled = true;
+  btn.textContent = "Adding...";
+  const created = await addNote({ title, content });
+  btn.disabled = false;
+  btn.textContent = "Add Note";
+  if (created) {
+    document.getElementById("title").value = "";
+    document.getElementById("content").value = "";
+    loadNotes();
+  }
+});
+
+document.getElementById("btnRefresh").addEventListener("click", loadNotes);
+window.addEventListener("DOMContentLoaded", loadNotes);
+
+// RAG AI Chat functionality
+class RAGChatBot {
+  constructor() {
+    this.chatMessages = document.getElementById("chatMessages");
+    this.chatInput = document.getElementById("chatInput");
+    this.chatSendBtn = document.getElementById("chatSendBtn");
+    this.typingIndicator = document.getElementById("typingIndicator");
+    this.init();
+  }
+
+  init() {
+    this.chatSendBtn.addEventListener("click", () => this.sendMessage());
+    this.chatInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        this.sendMessage();
+      }
+    });
+    
+    // Auto-resize textarea
+    this.chatInput.addEventListener("input", () => this.autoResizeTextarea());
+  }
+
+  autoResizeTextarea() {
+    this.chatInput.style.height = "auto";
+    this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 100) + "px";
+  }
+
+  async sendMessage() {
+    const message = this.chatInput.value.trim();
+    if (!message) return;
+
+    // Add user message
+    this.addMessage(message, "user");
+    this.chatInput.value = "";
+    this.chatInput.style.height = "40px";
+    this.chatSendBtn.disabled = true;
+
+    // Show typing indicator
+    this.showTyping();
+
+    try {
+      // Simulate API call to RAG system
+      const response = await this.callRAGAPI(message);
+      this.hideTyping();
+      this.addMessage(response, "ai");
+    } catch (error) {
+      this.hideTyping();
+      this.addMessage("I apologize, but I'm having trouble processing your request right now. Please try again later.", "ai");
+      console.error("RAG API Error:", error);
+    }
+
+    this.chatSendBtn.disabled = false;
+  }
+
+  addMessage(text, sender) {
+    const messageDiv = document.createElement("div");
+    messageDiv.className = `message ${sender}`;
+    
+    const avatar = document.createElement("div");
+    avatar.className = "message-avatar";
+    avatar.textContent = sender === "user" ? "You" : "AI";
+    
+    const bubble = document.createElement("div");
+    bubble.className = "message-bubble";
+    bubble.textContent = text;
+    
+    messageDiv.appendChild(avatar);
+    messageDiv.appendChild(bubble);
+    
+    this.chatMessages.appendChild(messageDiv);
+    this.scrollToBottom();
+  }
+
+  showTyping() {
+    this.typingIndicator.style.display = "flex";
+    this.scrollToBottom();
+  }
+
+  hideTyping() {
+    this.typingIndicator.style.display = "none";
+  }
+
+  scrollToBottom() {
+    this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
+  }
+
+  async callRAGAPI(message) {
+    try {
+      const headers = { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${getToken()}`
+      };
+      
+      // First try to search in notes for context-based responses
+      if (message.toLowerCase().includes("note") || 
+          message.toLowerCase().includes("search") || 
+          message.toLowerCase().includes("find") ||
+          message.toLowerCase().includes("tell me about") ||
+          message.toLowerCase().includes("what do I have")) {
+        
+        // Use the RAG query endpoint for note-related questions
+        const ragResponse = await fetch("/api/agent/query/", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            question: message,
+            max_context_notes: 5
+          })
+        });
+        
+        if (ragResponse.ok) {
+          const result = await ragResponse.json();
+          if (result.success) {
+            return result.data.response;
+          }
+        }
+      }
+      
+      // For general chat, use the simple chat endpoint
+      const chatResponse = await fetch("/api/agent/chat/", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          question: message
+        })
+      });
+      
+      if (chatResponse.ok) {
+        const result = await chatResponse.json();
+        if (result.success) {
+          return result.data.response;
+        }
+      }
+      
+      // Fallback response if APIs fail
+      return "I'm sorry, I'm having trouble processing your request right now. Please try again later.";
+      
+    } catch (error) {
+      console.error("Error calling RAG API:", error);
+      return "I apologize, but I encountered an error while processing your message. Please try again.";
+    }
+  }
+
+  async getCurrentNotes() {
+    try {
+      const headers = { "Content-Type": "application/json" };
+      const token = getToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      
+      const res = await fetch(NOTES_API, { method: "GET", headers });
+      if (!res.ok) return [];
+      
+      const body = await res.json();
+      return body.data || [];
+    } catch (error) {
+      console.error("Error fetching notes for RAG:", error);
+      return [];
+    }
+  }
+}
+
+// Initialize chat bot when page loads
+window.addEventListener("DOMContentLoaded", () => {
+  new RAGChatBot();
+});
+</script>
+</body>
+</html>
